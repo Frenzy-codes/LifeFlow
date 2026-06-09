@@ -123,7 +123,10 @@ const HostCamp = () => {
         let localCamps: LocalCamp[] = [];
         if (localCampsRaw) {
           try {
-            localCamps = JSON.parse(localCampsRaw) as LocalCamp[];
+            const parsed = JSON.parse(localCampsRaw);
+            if (Array.isArray(parsed)) {
+              localCamps = parsed;
+            }
           } catch (e) {
             console.error("Error parsing local camps:", e);
           }
@@ -145,7 +148,11 @@ const HostCamp = () => {
           created_at: new Date().toISOString()
         };
 
-        localCamps.push(newCamp);
+        if (Array.isArray(localCamps)) {
+          localCamps.push(newCamp);
+        } else {
+          localCamps = [newCamp];
+        }
         localStorage.setItem("hosted_camps", JSON.stringify(localCamps));
         toast.success("Blood donation camp registered successfully (Offline Mode)!");
       }

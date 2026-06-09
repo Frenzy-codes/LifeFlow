@@ -134,7 +134,10 @@ const Request = () => {
     let localAppts: unknown[] = [];
     if (localApptsRaw) {
       try {
-        localAppts = JSON.parse(localApptsRaw);
+        const parsed = JSON.parse(localApptsRaw);
+        if (Array.isArray(parsed)) {
+          localAppts = parsed;
+        }
       } catch (e) {
         console.error("Error parsing local appointments:", e);
       }
@@ -154,7 +157,11 @@ const Request = () => {
       created_at: new Date().toISOString()
     };
 
-    localAppts.push(newAppt);
+    if (Array.isArray(localAppts)) {
+      localAppts.push(newAppt);
+    } else {
+      localAppts = [newAppt];
+    }
     localStorage.setItem("scheduled_appointments", JSON.stringify(localAppts));
 
     // Update local donor profile's donation count for profile view sync
@@ -163,9 +170,11 @@ const Request = () => {
     if (localDonorRaw) {
       try {
         const localDonor = JSON.parse(localDonorRaw);
-        localDonor.donation_count = (localDonor.donation_count || 0) + 1;
-        localDonor.last_donation_date = yesterdayStr;
-        localStorage.setItem(donorKey, JSON.stringify(localDonor));
+        if (localDonor && typeof localDonor === 'object') {
+          localDonor.donation_count = (localDonor.donation_count || 0) + 1;
+          localDonor.last_donation_date = yesterdayStr;
+          localStorage.setItem(donorKey, JSON.stringify(localDonor));
+        }
       } catch (e) {
         console.error("Error updating local donor profile:", e);
       }

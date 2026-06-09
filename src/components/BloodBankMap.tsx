@@ -142,18 +142,23 @@ export const BloodBankMap = ({
       let localCamps: Record<string, unknown>[] = [];
       if (localCampsRaw) {
         try {
-          localCamps = JSON.parse(localCampsRaw) as Record<string, unknown>[];
+          const parsed = JSON.parse(localCampsRaw);
+          if (Array.isArray(parsed)) {
+            localCamps = parsed;
+          }
         } catch (e) {
           console.error("Error parsing local camps:", e);
         }
       }
 
       const merged = [...dbCamps];
-      localCamps.forEach((lc) => {
-        if (!merged.some((sc) => sc.id === lc.id)) {
-          merged.push(lc);
-        }
-      });
+      if (Array.isArray(localCamps)) {
+        localCamps.forEach((lc) => {
+          if (lc && !merged.some((sc) => sc.id === lc.id)) {
+            merged.push(lc);
+          }
+        });
+      }
 
       return merged;
     }

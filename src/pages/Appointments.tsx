@@ -78,24 +78,38 @@ const Appointments = () => {
       let localAppts: Appointment[] = [];
       if (localApptsRaw) {
         try {
-          localAppts = (JSON.parse(localApptsRaw) as Appointment[]).filter((appt: Appointment) => appt.user_id === user?.id);
+          const parsed = JSON.parse(localApptsRaw);
+          if (Array.isArray(parsed)) {
+            localAppts = parsed.filter((appt: Appointment) => appt && appt.user_id === user?.id);
+          }
         } catch (e) {
           console.error("Error parsing local appointments:", e);
         }
       }
 
       const merged = [...dbData];
-      localAppts.forEach((la: Appointment) => {
-        if (!merged.some((ma) => ma.id === la.id)) {
-          merged.push(la);
-        }
-      });
+      if (Array.isArray(localAppts)) {
+        localAppts.forEach((la: Appointment) => {
+          if (la && !merged.some((ma) => ma.id === la.id)) {
+            merged.push(la);
+          }
+        });
+      }
       
       const appointments = merged;
       
       // Sort appointments by date
       appointments.sort((a, b) => {
-        return new Date(a.date).getTime() - new Date(b.date).getTime();
+        if (!a || !a.date) return 1;
+        if (!b || !b.date) return -1;
+        const timeA = new Date(a.date).getTime();
+        const timeB = new Date(b.date).getTime();
+        const validA = !isNaN(timeA);
+        const validB = !isNaN(timeB);
+        if (!validA && !validB) return 0;
+        if (!validA) return 1;
+        if (!validB) return -1;
+        return timeA - timeB;
       });
       
       setAppointments(appointments);
@@ -105,7 +119,9 @@ const Appointments = () => {
       const past: Appointment[] = [];
       
       appointments.forEach(appt => {
+        if (!appt || !appt.date) return;
         const apptDate = new Date(appt.date);
+        if (isNaN(apptDate.getTime())) return;
         if (apptDate.getTime() >= today.getTime()) {
           upcoming.push(appt);
         } else {
@@ -179,7 +195,10 @@ const Appointments = () => {
         let localAppts: Appointment[] = [];
         if (localApptsRaw) {
           try {
-            localAppts = JSON.parse(localApptsRaw) as Appointment[];
+            const parsed = JSON.parse(localApptsRaw);
+            if (Array.isArray(parsed)) {
+              localAppts = parsed;
+            }
           } catch (e) {
             console.error("Error parsing local appointments:", e);
           }
@@ -238,8 +257,10 @@ const Appointments = () => {
 
   // Function to format the date string for display
   const formatAppointmentDate = (dateString: string | Date) => {
+    if (!dateString) return "N/A";
     try {
       const date = new Date(dateString);
+      if (isNaN(date.getTime())) return String(dateString);
       return format(date, "dd MMMM yyyy");
     } catch (error) {
       console.error("Error formatting date:", error);

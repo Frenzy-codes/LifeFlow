@@ -96,7 +96,9 @@ const Profile = () => {
       if (localProfileRaw) {
         try {
           const localProfile = JSON.parse(localProfileRaw);
-          profileData = { ...profileData, ...localProfile };
+          if (localProfile && typeof localProfile === 'object') {
+            profileData = { ...profileData, ...localProfile };
+          }
         } catch (e) {
           console.error("Error parsing local profile:", e);
         }
@@ -138,12 +140,14 @@ const Profile = () => {
       if (localDonorRaw) {
         try {
           const localDonor = JSON.parse(localDonorRaw);
-          if (!donorDataObj || (localDonor.donation_count > (donorDataObj.donation_count || 0))) {
-            donorDataObj = {
-              ...donorDataObj,
-              ...localDonor,
-              id: donorDataObj?.id || localDonor.id
-            };
+          if (localDonor && typeof localDonor === 'object') {
+            if (!donorDataObj || (localDonor.donation_count > (donorDataObj.donation_count || 0))) {
+              donorDataObj = {
+                ...donorDataObj,
+                ...localDonor,
+                id: donorDataObj?.id || localDonor.id
+              };
+            }
           }
         } catch (e) {
           console.error("Error parsing local donor profile:", e);
@@ -187,23 +191,39 @@ const Profile = () => {
       let localAppts: PastAppointment[] = [];
       if (localApptsRaw) {
         try {
-          localAppts = (JSON.parse(localApptsRaw) as PastAppointment[]).filter((appt: PastAppointment) => appt.user_id === user?.id);
+          const parsed = JSON.parse(localApptsRaw);
+          if (Array.isArray(parsed)) {
+            localAppts = parsed.filter((appt: PastAppointment) => appt && appt.user_id === user?.id);
+          }
         } catch (e) {
           console.error("Error parsing local appointments:", e);
         }
       }
 
       const mergedAppts = [...apptsData];
-      localAppts.forEach((la: PastAppointment) => {
-        if (!mergedAppts.some((ma) => ma.id === la.id)) {
-          mergedAppts.push(la);
-        }
-      });
+      if (Array.isArray(localAppts)) {
+        localAppts.forEach((la: PastAppointment) => {
+          if (la && !mergedAppts.some((ma) => ma.id === la.id)) {
+            mergedAppts.push(la);
+          }
+        });
+      }
 
       const todayStr = format(new Date(), "yyyy-MM-dd");
       const past = mergedAppts
-        .filter((appt) => appt.date < todayStr)
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        .filter((appt) => appt && appt.date && appt.date < todayStr)
+        .sort((a, b) => {
+          if (!a || !a.date) return 1;
+          if (!b || !b.date) return -1;
+          const timeA = new Date(a.date).getTime();
+          const timeB = new Date(b.date).getTime();
+          const validA = !isNaN(timeA);
+          const validB = !isNaN(timeB);
+          if (!validA && !validB) return 0;
+          if (!validA) return 1;
+          if (!validB) return -1;
+          return timeB - timeA;
+        });
       setPastAppointments(past);
 
       // Fetch hosted camps
@@ -224,18 +244,23 @@ const Profile = () => {
       let localCamps: HostedCamp[] = [];
       if (localCampsRaw) {
         try {
-          localCamps = (JSON.parse(localCampsRaw) as HostedCamp[]).filter((camp: HostedCamp) => camp.user_id === user?.id);
+          const parsed = JSON.parse(localCampsRaw);
+          if (Array.isArray(parsed)) {
+            localCamps = parsed.filter((camp: HostedCamp) => camp && camp.user_id === user?.id);
+          }
         } catch (e) {
           console.error("Error parsing local camps:", e);
         }
       }
 
       const mergedCamps = [...supabaseCamps];
-      localCamps.forEach((lc: HostedCamp) => {
-        if (!mergedCamps.some((sc) => sc.id === lc.id)) {
-          mergedCamps.push(lc);
-        }
-      });
+      if (Array.isArray(localCamps)) {
+        localCamps.forEach((lc: HostedCamp) => {
+          if (lc && !mergedCamps.some((sc) => sc.id === lc.id)) {
+            mergedCamps.push(lc);
+          }
+        });
+      }
       setHostedCamps(mergedCamps);
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -376,6 +401,18 @@ const Profile = () => {
       return format(eligibleDate, "dd MMMM yyyy");
     } catch (e) {
       return "Eligible to donate now!";
+    }
+  };
+
+  const formatAppointmentDate = (dateString: string | Date) => {
+    if (!dateString) return "N/A";
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return String(dateString);
+      return format(date, "dd MMMM yyyy");
+    } catch (error) {
+      console.error("Error formatting date:", error);
+      return String(dateString);
     }
   };
 
@@ -904,7 +941,7 @@ const Profile = () => {
                                 <div className="text-xs text-gray-500 space-y-1">
                                   <div className="flex items-center">
                                     <Calendar className="h-3.5 w-3.5 mr-1.5 text-gray-400" />
-                                    {format(new Date(appt.date), "dd MMMM yyyy")}
+                                    {formatAppointmentDate(appt.date)}
                                   </div>
                                   <div className="flex items-center">
                                     <Clock className="h-3.5 w-3.5 mr-1.5 text-gray-400" />
