@@ -51,8 +51,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
-        // If we are not in local mock session mode, respect Supabase auth changes
-        if (user?.id !== "mock-user-12345") {
+        // If we have a local mock session, do not override it with Supabase changes
+        const isMockActive = !!localStorage.getItem("lifeflow_mock_session");
+        if (!isMockActive) {
           setSession(session);
           setUser(session?.user ?? null);
           setIsLoading(false);
@@ -70,19 +71,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (user?.id !== "mock-user-12345") {
+    const isMockActive = !!localStorage.getItem("lifeflow_mock_session");
+    if (!isMockActive) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
         setSession(session);
         setUser(session?.user ?? null);
-      }
+        setIsLoading(false);
+      }).catch(err => {
+        console.warn("Could not retrieve Supabase session, running in offline mode.", err);
+        setIsLoading(false);
+      });
+    } else {
       setIsLoading(false);
-    }).catch(err => {
-      console.warn("Could not retrieve Supabase session, running in offline mode.", err);
-      setIsLoading(false);
-    });
+    }
 
     return () => subscription.unsubscribe();
-  }, [navigate, user]);
+  }, [navigate]);
 
   const signUp = async (email: string, password: string, userData: any) => {
     try {
